@@ -1,17 +1,14 @@
+# GitHub Pages デプロイ用 GitHub Actions ワークフロー
+# このファイルは _site リポジトリ側に配置してください
+#
+# _site/.github/workflows/pages.yml
+
 name: Deploy to GitHub Pages
 
 on:
   push:
-    branches: [main]
+    branches: ["main"]
   workflow_dispatch:
-    inputs:
-      refresh_timeline:
-        description: X APIからフォロー中を取得して公開する
-        default: false
-        type: boolean
-  schedule:
-    - cron: '0 9,13,17 * * *'
-      timezone: Asia/Tokyo
 
 permissions:
   contents: read
@@ -19,58 +16,26 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: "pages"
   cancel-in-progress: false
 
 jobs:
   deploy:
-    if: ${{ github.ref == 'refs/heads/main' && (github.event_name != 'schedule' || vars.X_TIMELINE_ENABLED == 'true') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    env:
-      REFRESH_TIMELINE: ${{ github.event_name == 'schedule' || inputs.refresh_timeline == true }}
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: main
-          persist-credentials: false
 
-      - name: Configure Pages
-        id: pages
+      - name: Setup Pages
         uses: actions/configure-pages@v5
-
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: '3.12'
-
-      - name: Refresh public timeline
-        if: ${{ env.REFRESH_TIMELINE == 'true' }}
-        env:
-          X_API_KEY: ${{ secrets.X_API_KEY }}
-          X_API_KEY_SECRET: ${{ secrets.X_API_KEY_SECRET }}
-          X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
-          X_ACCESS_TOKEN_SECRET: ${{ secrets.X_ACCESS_TOKEN_SECRET }}
-          X_USER_ID: ${{ vars.X_USER_ID }}
-          X_TIMELINE_MAX_POSTS: ${{ vars.X_TIMELINE_MAX_POSTS }}
-        run: |
-          python -m pip install --disable-pip-version-check 'requests-oauthlib==2.0.0'
-          python .github/workflows/build_timeline.py refresh
-
-      - name: Reuse last published timeline
-        if: ${{ env.REFRESH_TIMELINE != 'true' }}
-        env:
-          PAGES_BASE_URL: ${{ steps.pages.outputs.base_url }}
-        run: python .github/workflows/build_timeline.py restore
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: "."
 
       - name: Deploy to GitHub Pages
         id: deployment
